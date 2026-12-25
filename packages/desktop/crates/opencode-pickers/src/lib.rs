@@ -481,10 +481,12 @@ impl Pickers {
             || cat.models.has_non_free_for_provider("opencode")
     }
 
-    /// Desktop's model when neither the session nor its agent names one (`selection.tsx:366-404`):
-    /// the configured model, else the most recent pick, else the first model of the first
-    /// connected provider (preferring non-speed entries), each only while a connected provider
-    /// lists it, with its remembered speed applied.
+    /// The model when neither the session nor its agent names one: the most recent pick, else
+    /// the configured model, else the first model of the first connected provider (preferring
+    /// non-speed entries), each only while a connected provider lists it, with its remembered
+    /// speed applied. Desktop (`selection.tsx:366-404`) and the TUI (`local.tsx`
+    /// `fallbackModel`) put the configured model first; here the last pick wins, so a new
+    /// window or session starts on the model last chosen rather than going back to the config's.
     pub fn fallback_model(&self) -> Option<ModelRef> {
         self.fallback_model_ref().map(|(provider, id, variant)| ModelRef {
             id: id.to_owned(),
@@ -502,21 +504,21 @@ impl Pickers {
         }
         let cat = &*self.catalog;
         let connected = |provider: &str| cat.provider_order.is_empty() || cat.provider_order.iter().any(|p| p == provider);
-        let configured = cat
-            .configured
-            .as_ref()
-            .filter(|c| connected(&c.provider) && cat.models.find_first_ref(&c.provider, &c.id).is_some())
-            .map(|c| (c.provider.as_str(), c.id.as_str(), c.variant.as_str()));
-        configured
+        let recent = self
+            .prefs
+            .recent
+            .iter()
+            .find_map(|k| {
+                let std_key = self.standard_key_ref(k);
+                cat.models.find_key(std_key).filter(|m| connected(m.provider()))
+            })
+            .map(pick);
+        recent
             .or_else(|| {
-                self.prefs
-                    .recent
-                    .iter()
-                    .find_map(|k| {
-                        let std_key = self.standard_key_ref(k);
-                        cat.models.find_key(std_key).filter(|m| connected(m.provider()))
-                    })
-                    .map(pick)
+                cat.configured
+                    .as_ref()
+                    .filter(|c| connected(&c.provider) && cat.models.find_first_ref(&c.provider, &c.id).is_some())
+                    .map(|c| (c.provider.as_str(), c.id.as_str(), c.variant.as_str()))
             })
             .or_else(|| match cat.provider_order.is_empty() {
                 true => cat.models.iter().find(|m| !m.is_speed()).or_else(|| cat.models.first()).map(pick),

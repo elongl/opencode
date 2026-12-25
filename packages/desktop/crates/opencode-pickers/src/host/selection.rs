@@ -64,8 +64,8 @@ fn apply_ops(host: &mut dyn ops::HostOps, kind: Kind, key: &str) -> bool {
                     selected.effort = if draft { Effort::Inherited } else { c.effort };
                 }
                 // An agent new here runs with its own model, else with the one a session
-                // nobody chose a model for starts with: the config's, a recent one or the
-                // first (`composer/selection.ts` `key`, `selection.tsx` `key`). The model
+                // nobody chose a model for starts with: a recent one, the config's or the
+                // first (`Pickers::fallback_model`). The model
                 // on screen was the other agent's, so it does not stay. No effort is chosen.
                 None => {
                     let pk_ref: &crate::Pickers = pk;

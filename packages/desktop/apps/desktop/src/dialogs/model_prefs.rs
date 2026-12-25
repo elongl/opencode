@@ -33,6 +33,21 @@ pub fn load_presets() -> ModelPresetsStore {
 
 fn write(body: String) {
     crate::storage::set(GLOBAL, "model", body);
+    // Each window keeps its own copy and saves it whole, so without this a window opened earlier
+    // puts its stale Recent (and Favorites, efforts) back over picks made in another window.
+    crate::windows::sync_model_prefs();
+}
+
+/// The `model` key was just saved, maybe by another window: take the stored copy when it
+/// differs from this window's.
+pub(crate) fn adopt_saved(s: &mut App) -> bool {
+    let saved = load();
+    if saved.same_as(&s.composer_ext.pickers.prefs) {
+        return false;
+    }
+    s.composer_ext.pickers.prefs = saved;
+    s.composer_ext.pickers.clear_items_cache();
+    true
 }
 
 fn write_presets(body: String) {

@@ -66,6 +66,14 @@ pub fn sync_zoom(exclude_id: &str, level: f32) {
     });
 }
 
+/// Has every open window, the saving one included (it finds nothing new), take the `model`
+/// prefs (Favorites, Recent, efforts) just saved to the global store.
+pub fn sync_model_prefs() {
+    for_each_other_live_window("", |app| {
+        app.update_if(|s, _| crate::model_prefs::adopt_saved(s));
+    });
+}
+
 /// Carries the shared sidebar sections, just changed in window `exclude_id`, to every other open window.
 pub fn sync_sections(exclude_id: &str, doc: &crate::tabs::sections::Doc) {
     for_each_other_live_window(exclude_id, |app| {

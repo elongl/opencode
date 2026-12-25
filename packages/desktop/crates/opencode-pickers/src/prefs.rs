@@ -55,6 +55,16 @@ impl ModelPrefs {
         ModelPrefs { favorites: keys(&v["favorite"]), recent, user, variants, speeds, write }
     }
 
+    /// Whether `other` keeps the same Favorites, Recent, Manage models choices, efforts and
+    /// speeds (how each is kept aside).
+    pub fn same_as(&self, other: &ModelPrefs) -> bool {
+        self.favorites == other.favorites
+            && self.recent == other.recent
+            && self.user == other.user
+            && self.variants == other.variants
+            && self.speeds == other.speeds
+    }
+
     pub fn is_favorite(&self, key: &str) -> bool {
         self.favorites.iter().any(|k| k == key)
     }
