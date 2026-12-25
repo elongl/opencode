@@ -541,6 +541,10 @@ impl SwitcherHost for App {
         }
     }
 
+    fn open_session_in_new_window(&mut self, server: &ServerKey, id: &str, tx: &mut Tx) -> bool {
+        self.open_in_new_window(server, id, tx)
+    }
+
     fn open_project(&mut self, server: &ServerKey, directory: &str, tx: &mut Tx) {
         crate::servers::runtime::switch(self, server);
         if let Some(id) = self.project_at(directory).map(|p| p.id.clone()) {

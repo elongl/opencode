@@ -450,6 +450,12 @@ fn render_session_row(
                     if archive_action == ArchiveAction::ShowAgain {
                         super::hide::unhide(s, &srv_open, &id_open);
                     }
+                    // Cmd/Ctrl-click opens it in a new window, as a link does in a browser. Checked
+                    // after `handle_press`, so with multi-select on that click still toggles the row.
+                    let m = tx.mods();
+                    if m.cmd && !m.shift && !m.alt && s.open_in_new_window(&srv_open, &id_open, tx) {
+                        return;
+                    }
                     use crate::session_menu::SessionMenuHost as _;
                     s.open_session(&srv_open, &id_open, tx);
                 })

@@ -376,7 +376,11 @@ pub fn nav(host: &mut dyn SwitcherHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     }
     match ev.key {
         Key::Enter if !ev.mods.shift => {
-            run_active(host, tx);
+            if ev.mods.cmd && !ev.mods.alt {
+                run_active_in_new_window(host, tx);
+            } else {
+                run_active(host, tx);
+            }
             true
         }
         // Backspace in an empty field searches every project again.
@@ -424,6 +428,42 @@ fn run_active(host: &mut dyn SwitcherHost, tx: &mut Tx) {
     }
 }
 
+/// Cmd/Ctrl+Enter: the lit session opens in a new window and this one stays on its page. Rows
+/// that aren't sessions, archived sessions (which restore first) and hosts without windows pick
+/// as Enter does.
+fn run_active_in_new_window(host: &mut dyn SwitcherHost, tx: &mut Tx) {
+    servers::ensure_full_if_queried(host, tx);
+    let rows = entries(host);
+    if let Some(key) = active(host, &rows)
+        && let Some(entry) = rows.into_iter().find(|e| e.key == key)
+    {
+        run_action_in_new_window(host, entry.action, tx);
+    }
+}
+
+fn run_action_in_new_window(host: &mut dyn SwitcherHost, action: Action, tx: &mut Tx) {
+    let target = match &action {
+        _ if host.switcher().mode == SwitcherMode::Archived || matches!(host.switcher().restore, Restore::Restoring { .. }) => None,
+        Action::Session(id) => Some((host.active_server(), id.clone())),
+        Action::RemoteSession { server, id } => Some((server.clone(), id.clone())),
+        _ => None,
+    };
+    let Some((server, id)) = target else { return run_action(host, action, tx) };
+    // A session only the server's search found isn't in the list yet: add it, as Enter does, so
+    // the new window has its title from the shared copy.
+    let pending = (server == host.active_server() && host.session(&id).is_none())
+        .then(|| host.switcher().loaded.iter().find(|s| s.id == id).cloned())
+        .flatten();
+    if let Some(s) = pending {
+        host.push_session(s);
+    }
+    if host.open_session_in_new_window(&server, &id, tx) {
+        close_with_tx(host, true, tx);
+    } else {
+        run_action(host, action, tx);
+    }
+}
+
 pub(crate) fn clear_query(host: &mut dyn SwitcherHost, tx: &mut Tx) {
     crate::scope::set_input(host.switcher_mut(), "", 0);
     tx.instant();
@@ -440,6 +480,8 @@ pub(crate) fn row_key(host: &mut dyn SwitcherHost, action: &Action, ev: &KeyEven
     let press = matches!(ev.key, Key::Enter) || ev.key == Key::Text(" ".into());
     if press && !ev.mods.cmd && !ev.mods.alt && !ev.mods.shift {
         run_action(host, action.clone(), tx);
+    } else if matches!(ev.key, Key::Enter) && ev.mods.cmd && !ev.mods.alt && !ev.mods.shift {
+        run_action_in_new_window(host, action.clone(), tx);
     }
     press
 }
