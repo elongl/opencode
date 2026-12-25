@@ -165,7 +165,7 @@ pub(super) fn newest_first(a: &Model, b: &Model) -> std::cmp::Ordering {
     name_version_first(&a.name, &b.name)
 }
 
-fn name_version_first(a: &str, b: &str) -> std::cmp::Ordering {
+pub(super) fn name_version_first(a: &str, b: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     enum TokRef<'a> {
         Text(&'a str),

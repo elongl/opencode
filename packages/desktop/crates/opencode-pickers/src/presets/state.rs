@@ -338,9 +338,12 @@ fn provider_order<'a>(pk: &Pickers, valid: &[ValidPreset<'a>]) -> ProviderOrder<
     (account_rank, valid_place)
 }
 
+/// Providers in their order, then families by name with each family's newest version first
+/// ("Opus 5.5" ahead of "Opus 4.6"), so a search lights the newest. A natural name sort put the
+/// oldest first.
 fn cmp_models(a: &Model, b: &Model) -> std::cmp::Ordering {
     crate::host::cmp_provider_rank(a, b)
-        .then_with(|| rune::text::compare_names(&a.name, &b.name))
+        .then_with(|| crate::order::name_version_first(&a.name, &b.name))
 }
 
 fn sort_by_provider<'a, T>(
