@@ -117,15 +117,21 @@ impl FallbackText {
 
     #[inline(never)]
     fn apply_inner(self, s: &mut dyn super::ops::ComposerOps, tx: &mut Tx) {
+        // Pasting a URL over selected text makes a Markdown link, as GitHub, Notion and Slack do.
+        // `paste` replaces the selection in one edit, so one undo restores it.
+        let link = markdown_link(s.composer_edit(), &self.text);
         let edit = s.composer_edit_mut();
-        match self.html.as_deref().filter(|_| edit.is_rich() && !edit.is_secure()) {
-            Some(html) if self.own_pills => {
+        match (link, self.html.as_deref().filter(|_| edit.is_rich() && !edit.is_secure())) {
+            (Some(link), _) => {
+                edit.paste(&link);
+            }
+            (None, Some(html)) if self.own_pills => {
                 edit.paste_html_with_pills(html, &self.text);
             }
-            Some(html) => {
+            (None, Some(html)) => {
                 edit.paste_html(html, &self.text);
             }
-            None => {
+            (None, None) => {
                 edit.paste(&self.text);
             }
         }
@@ -133,6 +139,29 @@ impl FallbackText {
         tx.animated();
         s.composer_on_change(tx);
     }
+}
+
+/// `[selection](url)` when `pasted` is a single http(s) URL and the one selection is plain,
+/// single-line text that is not itself a URL; `None` keeps the normal paste. A selection with a
+/// mention pill also keeps it, since the link label would drop the pill.
+fn markdown_link(edit: &rune::TextEdit, pasted: &str) -> Option<String> {
+    let url = pasted.trim();
+    let (a, b) = edit.range();
+    let label = edit.selected();
+    let plain = a < b
+        && !edit.is_secure()
+        && edit.secondary_carets().next().is_none()
+        && !edit.pills().any(|(r, _)| r.start < b && a < r.end);
+    (plain && is_web_url(url) && !label.trim().is_empty() && !label.contains('\n') && !is_web_url(label.trim()))
+        .then(|| format!("[{label}]({url})"))
+}
+
+/// Whether `s` is one `http://` or `https://` URL with no whitespace.
+fn is_web_url(s: &str) -> bool {
+    let rest = ["https://", "http://"].iter().find_map(|scheme| {
+        s.get(..scheme.len()).filter(|head| head.eq_ignore_ascii_case(scheme)).map(|_| &s[scheme.len()..])
+    });
+    rest.is_some_and(|rest| !rest.is_empty() && !s.contains(char::is_whitespace))
 }
 
 /// Supported inline image clipboard format names across Linux (MIME), macOS (UTI), and Windows
