@@ -535,9 +535,24 @@ pub(crate) fn matches_for(host: &dyn SwitcherHost, q: &str) -> Vec<Entry> {
     if sw.mode == SwitcherMode::Sessions && host.unified_search() {
         let active_group = if q.is_empty() { opencode_i18n::t!("palette.group.recentSessions") } else { opencode_i18n::t!("home.sessions.search.sessions") };
         let archived_group = opencode_i18n::t!("sidebar.inbox.section.archived");
-        let active = searched_sessions(host, q, active_group, Listed::Active, session_index::session_matches(host, q, active_group, Listed::Active));
+        // Beyond Desktop: sessions hidden on this machine stay out of the empty search, which is
+        // for where to go next. A typed search still finds them, under Hidden after the rest.
+        let own = host.active_server();
+        let is_hidden = |e: &Entry| match &e.action {
+            Action::Session(id) => host.is_session_hidden(&own, id),
+            Action::RemoteSession { server, id } => host.is_session_hidden(server, id),
+            _ => false,
+        };
+        let mut matches = session_index::session_matches(host, q, active_group, Listed::Active);
+        if q.is_empty() {
+            // Drop them before the newest are taken, so the list still fills up.
+            matches.retain(|e| !is_hidden(e));
+        }
+        let (active, hidden): (Vec<Entry>, Vec<Entry>) = searched_sessions(host, q, active_group, Listed::Active, matches).into_iter().partition(|e| !is_hidden(e));
+        let hidden_group = opencode_i18n::t!("rune.navigation.section.hidden");
+        let hidden = hidden.into_iter().filter(|_| !q.is_empty()).map(|e| Entry { group: hidden_group, ..e });
         let archived = searched_sessions(host, q, archived_group, Listed::Archived, session_index::session_matches(host, q, archived_group, Listed::Archived));
-        return crate::scope::new_session(host, q, active_group).into_iter().chain(active).chain(archived).collect();
+        return crate::scope::new_session(host, q, active_group).into_iter().chain(active).chain(hidden).chain(archived).collect();
     }
     let archived = sw.mode == SwitcherMode::Archived;
     let group = match () {
