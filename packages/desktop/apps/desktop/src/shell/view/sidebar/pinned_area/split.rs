@@ -363,6 +363,11 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
                 if super::super::selection::handle_press(s, &sel_press, tx) {
                     return;
                 }
+                // Cmd/Ctrl-click opens it in a new window (after `handle_press`: multi-select wins).
+                let m = tx.mods();
+                if m.cmd && !m.shift && !m.alt && s.open_in_new_window(&pin_click.server, &pin_click.session_id, tx) {
+                    return;
+                }
                 pins::open_pin(s, &pin_click, tx);
             })
             // A middle click unpins it and closes its tab (`onMiddleClick`, opencode#66265).

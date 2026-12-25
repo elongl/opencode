@@ -261,6 +261,8 @@ pub trait SwitcherHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
     fn prefetch_session(&self, _id: &str) {}
     /// Opens session `id`, optionally opening Find at `(query, message_id)`.
     fn open_session(&mut self, id: &str, find: Option<(&str, &str)>, tx: &mut Tx);
+    /// Opens session `id` on `server` in a new window (Cmd/Ctrl+Enter); whether one opened.
+    fn open_session_in_new_window(&mut self, _server: &ServerKey, _id: &str, _tx: &mut Tx) -> bool { false }
     /// Starts a new session draft in `directory` on `server`, touching the project as used.
     fn open_project(&mut self, _server: &ServerKey, _directory: &str, _tx: &mut Tx) {}
     /// Opens a restored archived session via the Inbox path.

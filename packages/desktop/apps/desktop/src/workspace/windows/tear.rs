@@ -27,6 +27,11 @@ impl crate::App {
 
     #[inline]
     pub(crate) fn tear_back(&mut self) {}
+
+    #[inline]
+    pub(crate) fn open_in_new_window(&mut self, _server: &opencode_kit::servers::ServerKey, _id: &str, _tx: &mut rune::Tx) -> bool {
+        false
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -36,6 +41,7 @@ mod native {
 
     #[cfg(target_os = "macos")]
     use rune::{MacTabbingMode, MacWindowOptions};
+    use opencode_kit::servers::ServerKey;
     use rune::{AppHandle, Tx, WindowHandle, WindowPlacement, WindowSpec};
     use rune_kit::shell::{TabTearMove, TabTearOut};
     use session_view::composer::mode::{Event as ModeEvent, Mode as ComposerMode};
@@ -337,6 +343,33 @@ mod native {
                         (w, h)
                     }
                 })
+        }
+
+        /// Opens session `id` on `server` in a new window (Cmd/Ctrl-click on a sidebar row,
+        /// Cmd/Ctrl+Enter in session search), seeded as a torn-out tab let go on the desktop is:
+        /// its tab here, if it has one, moves there with its draft (so no two windows edit one
+        /// draft); otherwise a new tab opens there and this window stays as it is. Whether a
+        /// window opened (never on the web, or in a window that keeps nothing).
+        pub(crate) fn open_in_new_window(&mut self, server: &ServerKey, id: &str, tx: &mut Tx) -> bool {
+            let (root, title, directory) = crate::servers::runtime::with_server(self, server, |s| {
+                let root = s.root_of(id).to_owned();
+                let (title, directory) = s.session(&root).map(|i| (i.title.to_string(), i.directory.clone())).unwrap_or_default();
+                (root, title, directory)
+            })
+            .unwrap_or_else(|| (id.to_owned(), String::new(), String::new()));
+            let held = self.tabs.iter().find(|t| !t.is_draft() && t.is(server, &root)).cloned();
+            let tab = held.clone().unwrap_or_else(|| Tab::session_on(root, server.clone(), title, directory));
+            if held.is_some() {
+                self.leave_session_queue_edit(&tab.id);
+            }
+            let seed = Seed::from(self, vec![tab.clone()], crate::Route::session(server.clone(), id.to_owned()));
+            if open(self, seeded(seed), None, false).is_none() {
+                return false;
+            }
+            if held.is_some() {
+                self.tab_moved_out(&tab.uid(), tx);
+            }
+            true
         }
 
         /// Whether a tab can leave the strip for a window of its own or another window's strip:
