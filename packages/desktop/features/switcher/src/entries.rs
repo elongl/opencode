@@ -666,16 +666,35 @@ fn cmp_updated_desc((ia, a): &(usize, Entry), (ib, b): &(usize, Entry)) -> std::
 }
 
 /// The session search's rows: every server's, newest first, or the newest with no query.
+/// Beyond Desktop: in the session search (`⇧⌘F`, `⌘O`) the unread ones lead, each part keeping
+/// that order.
 fn searched_sessions(host: &dyn SwitcherHost, q: &str, group: &'static str, listed: Listed, sessions: Vec<Entry>) -> Vec<Entry> {
     let recent = recent_limit(host);
-    if !host.switcher().remotes.is_empty() {
+    let rows = if !host.switcher().remotes.is_empty() {
         // Every server's sessions, newest first (`session-search.tsx:73-79`).
-        return every_server(host, q, group, listed, sessions, recent);
+        every_server(host, q, group, listed, sessions, recent)
+    } else if q.is_empty() {
+        sessions.into_iter().take(recent).collect()
+    } else {
+        rank(sessions, q)
+    };
+    if !matches!(host.switcher().mode, SwitcherMode::Sessions | SwitcherMode::QuickOpen) || listed == Listed::Archived {
+        return rows;
     }
-    if q.is_empty() {
-        return sessions.into_iter().take(recent).collect();
+    let (unread, read): (Vec<Entry>, Vec<Entry>) = rows.into_iter().partition(|e| shows_unread(host, e));
+    unread.into_iter().chain(read).collect()
+}
+
+/// Whether session row `e` shows the unread dot (`view::parts::session_parts`).
+fn shows_unread(host: &dyn SwitcherHost, e: &Entry) -> bool {
+    match &e.action {
+        Action::Session(id) => host.session_marks(id).dot(host.is_session_open(id)),
+        Action::RemoteSession { server, id } => {
+            let remote = host.switcher().remotes.iter().find(|r| r.server == *server).and_then(|r| r.session(id));
+            host.remote_session_marks(server, id, remote).dot(false)
+        }
+        _ => false,
     }
-    rank(sessions, q)
 }
 
 /// How many of the newest sessions an empty query lists: the unified dialog's session tabs are

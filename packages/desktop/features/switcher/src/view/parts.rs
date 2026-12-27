@@ -74,10 +74,8 @@ pub(super) fn session_parts(s: &dyn SwitcherHost, p: &Pal, e: &Entry, id: &str, 
         Action::RemoteSession { server, .. } => (s.remote_session_marks(server, id, remote), false),
         _ => (crate::cached_session_marks(s, id), remote.is_none() && s.is_session_open(id)),
     };
-    // The open session reads itself, so only a request waiting in it marks it. Another server's
-    // session is unread as its server last said.
-    let unread = !marks.busy && (marks.attention || (marks.unread && !open));
-    let avatar = s.session_avatar(p, project, &e.description, false, unread);
+    // Another server's session is unread as its server last said.
+    let avatar = s.session_avatar(p, project, &e.description, false, marks.dot(open));
     if marks.busy {
         let ring = row().key("meta").size(14.0, 16.0).center().child(activity_ring(p));
         return (Some(avatar), Some((ring, 14.0)));

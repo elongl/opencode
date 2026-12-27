@@ -142,6 +142,14 @@ pub struct SessionMarks {
     pub unread: bool,
 }
 
+impl SessionMarks {
+    /// Whether the row shows the unread dot. The open session reads itself, so only a request
+    /// waiting in it marks it; a working session shows its activity ring instead.
+    pub fn dot(self, open: bool) -> bool {
+        !self.busy && (self.attention || (self.unread && !open))
+    }
+}
+
 /// Object-safe host boundary for the command/file/session palette and shared session search index.
 pub trait SwitcherHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback + opencode_kernel::AppOverlays {
     fn switcher(&self) -> &Switcher;
