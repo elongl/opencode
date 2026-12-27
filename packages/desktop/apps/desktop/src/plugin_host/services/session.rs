@@ -335,7 +335,7 @@ fn version_pair(app: &App, info: &opencode_kit::model::SessionInfo, f: &SessionF
     let model = info.model.as_deref();
     let mut h = std::hash::DefaultHasher::new();
     (
-        &info.title, info.updated, info.revert(), f.cost.to_bits(), messages, f.err_status, f.busy, f.status, usage,
+        &info.title, info.updated, info.revert(), f.cost.to_bits(), rune::Tracked::untracked(&app.settings).show_session_cost, messages, f.err_status, f.busy, f.status, usage,
         last.map(|(a, _)| (&a.id, a.completed)),
         (model.map_or("", |m| m.provider.as_str()), model.map_or("", |m| m.id.as_str()), model.map_or("", |m| m.variant.as_str()), &info.agent, f.proj_id, app.held(id)),
     )
@@ -505,6 +505,7 @@ fn build_session(app: &App, srv_id: &str, s: &BuiltSession<'_>) -> spec::Session
         agent: (!info.agent.is_empty()).then(|| info.agent.as_str().to_owned()),
         variant: model.and_then(|m| (!m.variant.is_empty() && m.variant != "default").then(|| m.variant.clone())),
         busy: f.busy, version: (s.version >> 11) as i64, messages_version: (s.messages_version >> 11) as i64, cost: f.cost,
+        show_cost: Some(rune::Tracked::untracked(&app.settings).show_session_cost),
         usage, usage_provider_id, usage_model_id, usage_message_id, window_start, usage_created,
         provider_id: has_model.then(|| model.map(|m| m.provider.clone()).unwrap_or_default()),
         model_id: has_model.then(|| model.map(|m| m.id.clone()).unwrap_or_default()),

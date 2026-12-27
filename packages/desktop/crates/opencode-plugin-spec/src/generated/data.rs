@@ -142,6 +142,8 @@ pub struct Session {
     pub messages_version: i64,
     /// What it cost in USD, its subagents' sessions included.
     pub cost: f64,
+    /// Whether the app shows this session's money cost (Settings › Preferences › Show session cost). `null | undefined` when unknown, which shows it.
+    pub show_cost: Option<bool>,
     /// Token counts at the last step with tokens.
     pub usage: Option<SessionUsage>,
     /// The provider of the step `usage` came from.
@@ -169,7 +171,7 @@ pub struct Session {
     /// Detailed session state distinguishing `waiting-permission`, `waiting-question`, `busy`, `error`, and `idle`.
     pub status: Option<SessionStatus>,
 }
-impl_record!(Session, ["id", "serverId", "directory", "title", "parentId", "projectId", "agent", "variant", "busy", "version", "messagesVersion", "cost", "usage", "usageProviderId", "usageModelId", "usageMessageId", "windowStart", "usageCreated", "providerId", "modelId", "created", "updated", "messages", "lastErrorStatus", "status"], [], []);
+impl_record!(Session, ["id", "serverId", "directory", "title", "parentId", "projectId", "agent", "variant", "busy", "version", "messagesVersion", "cost", "showCost", "usage", "usageProviderId", "usageModelId", "usageMessageId", "windowStart", "usageCreated", "providerId", "modelId", "created", "updated", "messages", "lastErrorStatus", "status"], [], []);
 
 /// A model as the server's catalog names it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -3472,6 +3472,7 @@ A session as the app holds it.
 | `version` | `number` | Changes whenever anything here does: put it in a memo's version. |
 | `messagesVersion` | `number` | Changes when its newest messages or its inbox's waiting input do, not as older ones are read or the reader scrolls: the version for a read of its newest messages. |
 | `cost` | `number` | What it cost in USD, its subagents' sessions included. |
+| `showCost` | `boolean \| undefined` | Whether the app shows this session's money cost (Settings › Preferences › Show session cost). `null \| undefined` when unknown, which shows it. Since 1.23. |
 | `usage` | `SessionUsage \| undefined` | Token counts at the last step with tokens. |
 | `usageProviderId` | `string \| undefined` | The provider of the step `usage` came from. |
 | `usageModelId` | `string \| undefined` | The model of the step `usage` came from. |

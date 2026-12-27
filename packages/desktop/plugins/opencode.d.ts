@@ -8055,6 +8055,11 @@ interface Session {
     messagesVersion: number;
     /** What it cost in USD, its subagents' sessions included. */
     cost: number;
+    /**
+     * Whether the app shows this session's money cost (Settings › Preferences › Show session cost). `null | undefined` when unknown, which shows it.
+     * @since 1.23
+     */
+    showCost?: boolean;
     /** Token counts at the last step with tokens. */
     usage?: SessionUsage;
     /** The provider of the step `usage` came from. */

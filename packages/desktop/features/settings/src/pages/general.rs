@@ -146,6 +146,8 @@ pub(crate) const MAIN_PREFERENCES: &[PreferenceRow] = &[
         .keywords("permissions approve allow auto accept default"),
     gen_switch("settings-show-custom-agents", "show-agent", key!("settings.general.row.showCustomAgents.title"), key!("settings.general.row.showCustomAgents.description"), |s| s.show_agent, |x, on| x.show_agent = on)
         .omit_search_description(),
+    gen_switch("settings-show-session-cost", "show-session-cost-switch", key!("rune.settings.general.row.showSessionCost.title"), key!("rune.settings.general.row.showSessionCost.description"), |s| s.show_session_cost, |x, on| x.show_session_cost = on)
+        .keywords("cost money price spend usage dollar usd header"),
     gen_choice::<FollowUp>("settings-follow-up-behavior", "settings-follow-up-behavior-select", key!("settings.general.row.followUpBehavior.title"), RowDescription::Dynamic(follow_up_description), |s| s.follow_up.name(), |x, id| x.follow_up = FollowUp::parse(Some(id)))
         .keywords("queue steer follow up")
         .omit_search_description(),

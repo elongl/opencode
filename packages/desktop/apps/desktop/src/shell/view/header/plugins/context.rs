@@ -121,7 +121,7 @@ fn context_usage(s: &App, info: &SessionInfo, t: Option<&Transcript>) -> Context
         None => (usage_provider_id, usage_model_id),
     };
     let cost = s.session_cost_untracked(&info.id);
-    let show_cost = if cost > 0.0 {
+    let show_cost = s.settings.show_session_cost && if cost > 0.0 {
         true
     } else if provider == Some("opencode-go") {
         false

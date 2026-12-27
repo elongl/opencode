@@ -31,8 +31,9 @@ indicator.usage = function (env, s, unmeasured) {
         provider = s.usageProviderId;
         model = s.usageModelId;
     }
-    let showCost = s.cost > 0;
-    if (!showCost) {
+    const costEnabled = s.showCost !== false;
+    let showCost = costEnabled && s.cost > 0;
+    if (costEnabled && !showCost) {
         if (provider === "opencode-go") {
             showCost = false;
         } else if (model == null || model === "") {

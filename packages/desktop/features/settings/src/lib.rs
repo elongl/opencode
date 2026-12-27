@@ -61,6 +61,8 @@ impl SettingsScreen {
 pub struct Settings {
     /// The composer's agent picker (`general.showCustomAgents`); the agent still applies when it's hidden.
     pub show_agent: bool,
+    /// Show each session's money cost in the header and usage menu (Rune's own `showSessionCost`).
+    pub show_session_cost: bool,
     pub scheme: Scheme,
     /// Fold prompts past 12 lines behind Read more (`fold.rs`); on by default unless turned off.
     pub fold_user: bool,
@@ -198,6 +200,7 @@ impl Default for Settings {
             // Desktop shows the composer's agent picker by default (`settings/model.tsx:308`,
             // `showCustomAgents: true`).
             show_agent: true,
+            show_session_cost: true,
             scheme: Scheme::default(),
             fold_user: true,
             terminal_placement: DockPlacement::Side,
@@ -300,8 +303,9 @@ impl Settings {
     }
 
     fn to_json_base(&self) -> Value {
-        let mut m = Map::with_capacity(44);
+        let mut m = Map::with_capacity(45);
         m.insert("showAgentPicker".into(), json!(self.show_agent));
+        m.insert("showSessionCost".into(), json!(self.show_session_cost));
         m.insert("appearance".into(), json!(self.scheme.name()));
         m.insert("foldUserMessages".into(), json!(self.fold_user));
         m.insert("terminalPlacement".into(), json!(self.terminal_placement.name()));
@@ -352,6 +356,7 @@ impl Settings {
         let strings = |val: &Value| -> Vec<String> { val.as_array().map(|a| a.iter().filter_map(|m| m.as_str().map(str::to_owned)).collect()).unwrap_or_default() };
         Settings {
             show_agent: v["showAgentPicker"].as_bool().unwrap_or(true),
+            show_session_cost: v["showSessionCost"].as_bool().unwrap_or(d.show_session_cost),
             scheme: Scheme::ALL.into_iter().find(|s| Some(s.name()) == v["appearance"].as_str()).unwrap_or_default(),
             fold_user: v["foldUserMessages"].as_bool().unwrap_or(d.fold_user),
             terminal_placement: DockPlacement::parse(v["terminalPlacement"].as_str()),
