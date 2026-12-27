@@ -38,6 +38,9 @@ impl Place {
 pub struct History {
     stack: Vec<Place>,
     cursor: Cursor,
+    /// Beyond Desktop: the last two sessions shown, most recent first, so the session search can
+    /// lead with the one you came from, as Alt+Tab does. Back and Forward count as visits.
+    visited: Vec<Route>,
 }
 
 /// `shell/titlebar/history-machine.ts` at e85035a36c. While traversing, repeated
@@ -68,11 +71,21 @@ impl History {
                 Route::Home | Route::Automations => {}
             }
         }
+        for route in &self.visited {
+            if let Route::Session { id, .. } = route {
+                total = total.saturating_add(id.capacity());
+            }
+        }
         total
     }
 
     pub fn places(&self) -> Vec<Place> {
         self.stack.clone()
+    }
+
+    /// The session shown before `now`: the last one shown that isn't `now`.
+    pub fn previous_session(&self, now: &Route) -> Option<&Route> {
+        self.visited.iter().find(|r| *r != now)
     }
 
     pub fn index(&self) -> usize {
@@ -198,6 +211,13 @@ pub fn bracket(ev: &KeyEvent, tx: &Tx) -> Option<bool> {
 impl App {
     /// Notes where the app is, so a move made since the last look joins the history.
     pub fn sync_history(&mut self) {
+        if matches!(*self.route, Route::Session { .. }) && self.nav.visited.first() != Some(&*self.route) {
+            let now = (*self.route).clone();
+            let visited = &mut self.nav.visited;
+            visited.retain(|r| *r != now);
+            visited.insert(0, now);
+            visited.truncate(2);
+        }
         if *self.route == Route::Home && !self.settings_open() && !self.nav.tracks_home() {
             return;
         }

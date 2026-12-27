@@ -176,6 +176,9 @@ pub trait SwitcherHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
     fn is_home(&self) -> bool;
     /// Whether `id` is the session currently displayed in the active route.
     fn is_session_open(&self, id: &str) -> bool;
+    /// The session shown before the one shown now (or the last one shown, when none is):
+    /// `(server, id)`.
+    fn previous_session(&self) -> Option<(&ServerKey, &str)> { None }
     /// Whether `id` is open as a tab (`server == None` checks the active server).
     fn is_tab_open(&self, server: Option<&ServerKey>, id: &str) -> bool;
     fn settings_open(&self) -> bool { false }

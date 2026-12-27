@@ -342,6 +342,13 @@ impl SwitcherHost for App {
         *self.route == Route::here(id.to_owned())
     }
 
+    fn previous_session(&self) -> Option<(&ServerKey, &str)> {
+        match Tracked::untracked(&self.nav).previous_session(Tracked::untracked(&self.route))? {
+            Route::Session { server, id } => Some((server, id.as_str())),
+            _ => None,
+        }
+    }
+
     fn is_tab_open(&self, server: Option<&ServerKey>, id: &str) -> bool {
         match server {
             Some(key) => self.tabs.iter().any(|t| t.is(key, id)),

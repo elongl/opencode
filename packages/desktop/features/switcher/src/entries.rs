@@ -667,22 +667,39 @@ fn cmp_updated_desc((ia, a): &(usize, Entry), (ib, b): &(usize, Entry)) -> std::
 
 /// The session search's rows: every server's, newest first, or the newest with no query.
 /// Beyond Desktop: in the session search (`⇧⌘F`, `⌘O`) the unread ones lead, each part keeping
-/// that order.
+/// that order. With no query, as Alt+Tab does, the session you came from leads the read ones
+/// (listed even when it's older than the newest), and the one shown now, where picking it would
+/// go nowhere, is left out.
 fn searched_sessions(host: &dyn SwitcherHost, q: &str, group: &'static str, listed: Listed, sessions: Vec<Entry>) -> Vec<Entry> {
     let recent = recent_limit(host);
-    let rows = if !host.switcher().remotes.is_empty() {
+    let leads = matches!(host.switcher().mode, SwitcherMode::Sessions | SwitcherMode::QuickOpen) && listed != Listed::Archived;
+    let came_from = if leads && q.is_empty() { host.previous_session() } else { None };
+    let own = host.active_server();
+    let is_came_from = |e: &Entry| came_from.is_some_and(|(server, id)| is_session(host, &own, e, server, id));
+    let rows: Vec<Entry> = if !host.switcher().remotes.is_empty() {
         // Every server's sessions, newest first (`session-search.tsx:73-79`).
         every_server(host, q, group, listed, sessions, recent)
     } else if q.is_empty() {
-        sessions.into_iter().take(recent).collect()
+        sessions.into_iter().enumerate().filter(|(i, e)| *i < recent || is_came_from(e)).map(|(_, e)| e).collect()
     } else {
         rank(sessions, q)
     };
-    if !matches!(host.switcher().mode, SwitcherMode::Sessions | SwitcherMode::QuickOpen) || listed == Listed::Archived {
+    if !leads {
         return rows;
     }
-    let (unread, read): (Vec<Entry>, Vec<Entry>) = rows.into_iter().partition(|e| shows_unread(host, e));
-    unread.into_iter().chain(read).collect()
+    let shown_now = |e: &Entry| q.is_empty() && matches!(&e.action, Action::Session(id) if host.is_session_open(id));
+    let (unread, read): (Vec<Entry>, Vec<Entry>) = rows.into_iter().filter(|e| !shown_now(e)).partition(|e| shows_unread(host, e));
+    let (came_from, read): (Vec<Entry>, Vec<Entry>) = read.into_iter().partition(is_came_from);
+    unread.into_iter().chain(came_from).chain(read).collect()
+}
+
+/// Whether row `e` is session `id` on `server`; `own` is the server whose rows are `Action::Session`.
+fn is_session(host: &dyn SwitcherHost, own: &ServerKey, e: &Entry, server: &ServerKey, id: &str) -> bool {
+    match &e.action {
+        Action::Session(row) => row == id && host.same_peer_key(own, server),
+        Action::RemoteSession { server: row_server, id: row } => row == id && host.same_peer_key(row_server, server),
+        _ => false,
+    }
 }
 
 /// Whether session row `e` shows the unread dot (`view::parts::session_parts`).
