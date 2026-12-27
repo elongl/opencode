@@ -82,6 +82,15 @@ pub fn sync_sections(exclude_id: &str, doc: &crate::tabs::sections::Doc) {
     });
 }
 
+/// Carries Group by Project's shared group order, just changed in window `exclude_id`, to every
+/// other open window.
+pub fn sync_group_order(exclude_id: &str, order: &[String]) {
+    for_each_other_live_window(exclude_id, |app| {
+        let order = order.to_vec();
+        app.update_if(move |s, _| crate::tabs::sections::group_order::adopt(s, order));
+    });
+}
+
 /// Closes orphaned tabs belonging to deleted or replaced server `key` across every other open
 /// live window and syncs any open Edit server dialog there.
 pub fn sync_server_removed(exclude_id: &str, key: &opencode_kit::servers::ServerKey) {

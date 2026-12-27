@@ -2,10 +2,12 @@
 //! ⇧-click, acts on together from a right-click, and gathers under quiet named headers (⌘G).
 //!
 //! Every window shares one set of sections (`sidebar.sections` in the global store, changes
-//! carried live to the other windows); each window's tab order is its list's (`model`): a closed
-//! draft leaves its section, and a section left empty goes. A closed session stays in its section,
+//! carried live to the other windows) and one Group by Project order (`group_order`); each
+//! window's tab order is its list's (`model`): a closed draft leaves its section, and a section
+//! left empty goes. A closed session stays in its section,
 //! which the Recent sidebar lists too (`sessions`).
 
+pub mod group_order;
 mod old_groups;
 mod ops;
 pub mod sessions;
@@ -48,8 +50,8 @@ pub struct SectionsState {
     pub(crate) history: crate::tabs::undo_history::UndoHistory<Doc>,
     /// Group by Project's folded groups (`model::GROUP` ids), saved beside the sections.
     pub folded: Vec<String>,
-    /// Group by Project's groups in the order they were dragged to (`model::GROUP` ids), saved
-    /// beside the folds; a group not in it goes after, by name.
+    /// Group by Project's groups in the order they were dragged to (`model::GROUP` ids), shared by
+    /// every window (`group_order`); a group not in it goes after, by name.
     pub group_order: Vec<String>,
     /// The tabs open when last looked (`Tab::uid`): one gone leaves its section.
     seen: Vec<String>,
@@ -531,7 +533,7 @@ pub fn restore(s: &mut App) {
     let strings = |key: &str| -> Vec<String> {
         own.as_ref().and_then(|v| v[key].as_array()).map(|a| a.iter().filter_map(|f| f.as_str().map(str::to_owned)).collect()).unwrap_or_default()
     };
-    let (folded, group_order) = (strings("folded"), strings("groups"));
+    let (folded, group_order) = (strings("folded"), group_order::restore(strings("groups")));
     let tabs_ver = rune::Tracked::version(&s.tabs);
     let st = state_mut(s);
     st.doc = doc;
@@ -560,9 +562,10 @@ pub(crate) fn arrange_tabs(s: &mut App, order: &[String], save: bool) {
 fn save(s: &App) {
     if s.persists() {
         crate::storage::set_json(GLOBAL, ROW, &state(s).doc.to_json());
-        crate::windows::store::save(&s.window, ROW, &serde_json::json!({ "v": 2, "folded": state(s).folded, "groups": state(s).group_order }));
+        crate::windows::store::save(&s.window, ROW, &serde_json::json!({ "v": 2, "folded": state(s).folded }));
     }
     crate::windows::sync_sections(&s.window.id, &state(s).doc);
+    group_order::save(s);
 }
 
 /// Another window changed the shared sections: this one shows `doc`, its tabs in the list's
@@ -573,10 +576,15 @@ pub fn adopt(s: &mut App, doc: Doc) -> bool {
     }
     state_mut(s).doc = doc;
     prune_live_rects(s);
+    arrange_listed(s);
+    true
+}
+
+/// The window's tabs in the list's order, pinned ones first; saved when anything moved.
+fn arrange_listed(s: &mut App) {
     let mut order: Vec<String> = s.tabs.iter().filter(|t| crate::tabs::pins::holds(s, t)).map(Tab::uid).collect();
     order.extend(listed_uids(s));
     arrange_tabs(s, &order, true);
-    true
 }
 
 fn prune_live_rects(s: &App) {
