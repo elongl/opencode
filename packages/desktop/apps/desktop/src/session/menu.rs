@@ -94,6 +94,19 @@ pub fn run(s: &mut App, t: &Target, id: &str, tx: &mut Tx) {
 
 pub(crate) static MENUS: Slot<Menus> = Slot::new();
 
+/// The open root session and whether it's unread, when its menu would offer Mark as read or Mark
+/// as unread (the same rule as [`read_toggle_line`]).
+fn open_read_state(s: &App) -> Option<(String, bool)> {
+    if s.kernel.slots.get(&MENUS).unread_generation() == 0 {
+        return None;
+    }
+    let id = s.open_root_session()?;
+    let info = App::session(s, &id)?;
+    let marks = s.marks(App::root_of(s, &info.id));
+    let unread = (!marks.busy && !marks.attention && (marks.unread || info.idle.is_some())).then_some(marks.unread)?;
+    Some((id, unread))
+}
+
 pub(super) fn session_lookup<'a>(s: &'a App, id: &str) -> Option<&'a SessionInfo> {
     App::session(s, id)
         .or_else(|| s.inbox_archived().iter().find(|a| a.id == id))
@@ -601,6 +614,23 @@ impl Feature<App> for SessionMenuFeature {
                 },
             )
             .when(|s| matches!(s.open_root_archived(), Some((_, true)))),
+        );
+        // Fork: toggle the open root session between read and unread, as its menu's Mark as read /
+        // Mark as unread does. No default keybind.
+        builder.add_command(
+            CommandEntry::<App>::new(
+                "session.toggleRead",
+                "Toggle session read/unread",
+                crate::commands::order::SESSION_TOGGLE_READ,
+                |s, tx| {
+                    let Some((id, unread)) = open_read_state(s) else { return };
+                    tx.instant();
+                    let target = Target::on(crate::servers::runtime::active(s), &id, Spot::Tab);
+                    run(s, &target, if unread { "read" } else { "unread" }, tx);
+                },
+            )
+            .section("session")
+            .when(|s| open_read_state(s).is_some()),
         );
         // Delete session (`message-timeline.tsx:268-277`): the open root session's confirmation.
         builder.add_command(
