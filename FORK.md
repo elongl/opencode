@@ -2,7 +2,9 @@
 
 This is a personal fork of `anomalyco/opencode`. It is used, not developed: `dev` is the latest
 upstream release plus a small stack of personal desktop (Rune) features and fixes. Its only
-product is the locally installed **OpenCode Dev** app (`~/Applications/OpenCode Dev.app`).
+product is the locally installed **OpenCode** app (`~/Applications/OpenCode.app`). It is a dev
+build, but `fork/install.sh` gives it the regular name and icon instead of "OpenCode Dev" and the
+blue dev icon; it still uses the dev build's bundle ID and profile.
 
 This file overrides the upstream `AGENTS.md` files wherever they conflict.
 
@@ -62,7 +64,8 @@ What `fork/install.sh` does:
    minutes and ~10 GB RAM), and never with debug assertions.
 3. Backs up the profile database to `~/Library/Application Support/rune-opencode.backups`
    (last 10 kept).
-4. Installs and relaunches `OpenCode Dev.app`, then checks the new process opened the real
+4. Installs and relaunches `OpenCode.app` (quitting and trashing an old `OpenCode Dev.app`
+   first), then checks the new process opened the real
    profile and fails loudly if it opened the debug one.
 
 To restore a backup: quit the app, copy the backup over `rune-opencode/opencode.sqlite`, delete

@@ -12,4 +12,4 @@ APP_NAME=${OPENCODE_RUNE_APP_NAME:-OpenCode Dev}
 BUNDLE_ID=${OPENCODE_RUNE_BUNDLE_ID:-ai.opencode.desktop.local}
 # shellcheck disable=SC2086
 exec ../../scripts/mac-app --name "$APP_NAME" --id "$BUNDLE_ID" --exe opencode-desktop \
-  --bin "$BIN" --icon assets/icon-dev/icon.icns ${MAC_APP_FLAGS:-} -- "$@"
+  --bin "$BIN" --icon "${OPENCODE_RUNE_ICON:-assets/icon-dev/icon.icns}" ${MAC_APP_FLAGS:-} -- "$@"

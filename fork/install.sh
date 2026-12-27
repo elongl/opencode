@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds this checkout's desktop app and installs it as ~/Applications/OpenCode Dev.app, without
+# Builds this checkout's desktop app and installs it as ~/Applications/OpenCode.app, without
 # ever touching the wrong profile. See FORK.md.
 #
 #   fork/install.sh              detached (the build takes minutes), logs to
@@ -48,13 +48,17 @@ BACKUPS="$SUPPORT/rune-opencode.backups"
 PROFILE=release-quick
 
 say() { echo "$(date '+%F %T') $*"; }
-notify() { osascript -e "display notification \"$1\" with title \"OpenCode Dev install\"" >/dev/null 2>&1 || true; }
+notify() { osascript -e "display notification \"$1\" with title \"OpenCode install\"" >/dev/null 2>&1 || true; }
 fail() { say "FAILED: $1"; notify "Failed: $1 (log: $LOG)"; exit 1; }
 
 # A stray override must not turn debug assertions (and so the debug profile) back on, and a
 # packaged channel would pick another profile folder.
 unset CARGO_PROFILE_RELEASE_QUICK_DEBUG_ASSERTIONS CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS \
   OPENCODE_RUNE_BUILD_CHANNEL OPENCODE_RUNE_PACKAGED OPENCODE_RUNE_BUNDLE_ID RUNE_DIRS_ROOT
+# Named and drawn like the regular app, not "OpenCode Dev" with the blue dev icon. The title is
+# compiled in (window title, menus); the name and icon are the bundle's.
+export OPENCODE_RUNE_WINDOW_TITLE=OpenCode OPENCODE_RUNE_APP_NAME=OpenCode
+export OPENCODE_RUNE_ICON="$DESKTOP/apps/desktop/assets/icon-prod/icon.icns"
 
 say "building $(git rev-parse --short HEAD) ($PROFILE)"
 cargo build -p opencode-desktop --profile "$PROFILE" || fail "build"
@@ -84,11 +88,23 @@ if [[ -f "$REAL/opencode.sqlite" ]]; then
   ls -1t "$BACKUPS"/opencode-*.sqlite | tail -n +11 | while read -r old; do rm -f "$old"; done
 fi
 
+# The app used to install as "OpenCode Dev.app". The installer only quits a running copy at the
+# path it installs to, so quit the old one and move it to the Trash first.
+old_app="$HOME/Applications/OpenCode Dev.app"
+if [[ -d "$old_app" ]]; then
+  say "retiring $old_app"
+  old_exe="$old_app/Contents/MacOS/opencode-desktop"
+  osascript -e 'quit app "OpenCode Dev"' >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do pgrep -f "$old_exe" >/dev/null || break; sleep 1; done
+  pgrep -f "$old_exe" >/dev/null && fail "the old OpenCode Dev app did not quit"
+  mv "$old_app" "$HOME/.Trash/OpenCode Dev $(date '+%Y%m%d-%H%M%S').app" || fail "moving the old app to the Trash"
+fi
+
 say "installing and relaunching"
 apps/desktop/scripts/bundle.sh "$bin" --live >/dev/null || fail "install (bundle.sh)"
 
 # Which profile database the relaunched app holds open.
-exe="$HOME/Applications/OpenCode Dev.app/Contents/MacOS/opencode-desktop"
+exe="$HOME/Applications/OpenCode.app/Contents/MacOS/opencode-desktop"
 for _ in $(seq 1 30); do
   open_dbs="$(for pid in $(pgrep -f "$exe"); do lsof -p "$pid" -Fn 2>/dev/null; done | grep '/opencode.sqlite$' || true)"
   if grep -qF "n$DEBUG/" <<<"$open_dbs"; then
