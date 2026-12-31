@@ -6,6 +6,7 @@
 //! | --- | --- |
 //! | `https:`, `mailto:`, `opencode-rune:`, any scheme but `file:` | The browser or the app that owns it (live runs only) |
 //! | `docs/plan.md`, `./x.md`, `../x.md`, `/abs/in/folder`, `~/…`, `file://…` | The file's tab, at `#L12`, `#L12-L20`, `:12` or `:12-20`; a `#heading` scrolls a rendered file to it |
+//! | Any of those, ⌘-clicked, with the server on this machine | The file's default app (Preview, the browser, ...); an app, script or executable opens as above |
 //! | An HTML file in the session's folder | The file's tab, previewing the inert HTML inline in the Files viewer |
 //! | A file outside the session's folder | The usual viewer, with a single-document browser preview for HTML (UNC/device paths refused) |
 //! | `skill://<id>/<file>`, a skill's virtual file | The file's tab, read through the server, at `:12` or `:12-20` |
@@ -219,7 +220,8 @@ fn click_reply_link_from(
         return;
     }
     if let Some(sid) = host.active_session_id().map(str::to_owned) {
-        if click == ReplyFileClick::FileManager && reveal_reply_file(host, &sid, href) {
+        // ⌘-click opens the file itself (`open_in_default_app`), whatever the setting says.
+        if click == ReplyFileClick::FileManager && !tx.mods().cmd && reveal_reply_file(host, &sid, href) {
             return;
         }
         return open_link_from(host, &sid, None, href, origin, tx);
@@ -306,6 +308,8 @@ pub(crate) fn open_link_from(
     let home = host.home_directory().into_owned();
     let mut classified = classify(href, base, &dir, &home);
     let mut phys = None;
+    // The folder an `Inside` path is relative to: the session's, or its pinned physical root.
+    let mut inside_root = dir.clone();
     if matches!(classified, Link::Outside { .. }) {
         phys = host.session_physical_directory(sid);
         if let Some(ref p) = phys
@@ -314,6 +318,7 @@ pub(crate) fn open_link_from(
             let phys_link = classify(href, base, p, &home);
             if matches!(phys_link, Link::Inside { .. }) {
                 classified = phys_link;
+                inside_root.clone_from(p);
             }
         }
     }
@@ -329,7 +334,12 @@ pub(crate) fn open_link_from(
                 markdown::scroll_to_heading(host, sid, &path, &h, tx);
             }
         }
-        Link::Inside { path, lines, heading } => open_file_link(host, sid, &path, lines, heading, origin, tx),
+        Link::Inside { path, lines, heading } => {
+            if open_in_default_app(host, &opencode_kit::path::absolute(&inside_root, &path), tx) {
+                return;
+            }
+            open_file_link(host, sid, &path, lines, heading, origin, tx);
+        }
         Link::Outside { path, lines, heading } => {
             let drive = path.as_bytes().get(1) == Some(&b':');
             if !is_absolute(&path) || browser_policy::is_unc_or_device_path_for(&path, drive) {
@@ -338,6 +348,9 @@ pub(crate) fn open_link_from(
             }
             if is_workspace_root(&path, &dir, phys.as_deref()) {
                 return open_workspace_directory(host, sid, "", tx);
+            }
+            if !data::is_virtual(&path) && open_in_default_app(host, &path, tx) {
+                return;
             }
             // packages/gui-plugins/src/file/renderer.tsx rejects even readable temp reports.
             // Preview just the clicked document; a line reference always goes to source.
@@ -348,4 +361,13 @@ pub(crate) fn open_link_from(
         }
         Link::Skill { path, lines } | Link::Machine { path, lines } => open_file_link(host, sid, &path, lines, None, origin, tx),
     }
+}
+
+/// A ⌘-clicked file link opens with the file's default app (Preview, the browser, ...), as a
+/// ⌘-clicked web link opens in the default browser. Only when the server shares this machine's
+/// files, so `abs` names the file the session sees.
+fn open_in_default_app(host: &mut dyn FilesHost, abs: &str, tx: &Tx) -> bool {
+    tx.mods().cmd
+        && host.live_server().is_some_and(opencode_kit::client::Server::is_local)
+        && host.try_open_in_default_app(abs)
 }

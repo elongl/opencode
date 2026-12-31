@@ -514,6 +514,12 @@ pub trait FilesHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
     fn try_open_outside_html(&mut self, _sid: &str, _path: &str, _tx: &mut Tx) -> bool {
         false
     }
+    /// Opens the file at `abs_path` on this machine with its default app (a ⌘-clicked file link).
+    /// False when it can't, such as for an app, a script or an executable, which the caller then
+    /// opens in the viewer.
+    fn try_open_in_default_app(&mut self, _abs_path: &str) -> bool {
+        false
+    }
 
     /// Ensures session `sid`'s review diff metadata is loaded (called when opening a file link).
     fn ensure_session_review(&mut self, sid: &str) {

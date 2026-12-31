@@ -524,6 +524,10 @@ impl FilesHost for App {
         });
         true
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn try_open_in_default_app(&mut self, abs_path: &str) -> bool {
+        opencode_plugin_runtime::open_path::open_local_path(std::path::Path::new(abs_path))
+    }
 
     fn can_toggle_window_full_screen(&self) -> bool {
         self.fixture_run.stage.is_none()
