@@ -15,8 +15,9 @@ use crate::{PickerHost, Pickers};
 /// there too, in its place among its account's models, so starring one moves nothing below.
 pub const CATALOG: &str = "all:";
 
-/// Recent rows: few enough that the first account's models show under them without scrolling.
-const RECENT_ROWS: usize = 3;
+/// Recent rows: as many as are remembered (`prefs::RECENT_LIMIT`). Beyond Desktop's 3, which
+/// left the first account's models in view without scrolling.
+const RECENT_ROWS: usize = 5;
 
 #[inline(never)]
 fn recent_at_open_ops(s: &dyn ops::PresetOps) -> Vec<String> {
