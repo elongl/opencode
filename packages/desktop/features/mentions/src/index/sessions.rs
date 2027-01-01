@@ -76,7 +76,9 @@ pub fn mention_sessions(host: &dyn MentionsHost) -> Vec<&SessionInfo> {
     // `SessionInfo::active_ms`, and `session_id_ok` guarantees ASCII IDs whose byte order matches
     // UTF-16 code-unit order. Evaluate `session_active_ms` once per unique root rather than inside
     // the `O(S log S)` comparator.
-    let by_id = dedup_roots_map(host.sessions(), found, |s| Some(s.id.as_str()) != current && session_id_ok(&s.id));
+    let by_id = dedup_roots_map(host.sessions(), found, |s| {
+        Some(s.id.as_str()) != current && session_id_ok(&s.id) && !host.is_session_hidden(&s.id)
+    });
     let mut all: Vec<(i64, &SessionInfo)> = Vec::with_capacity(by_id.len());
     for s in by_id.into_values() {
         all.push((host.session_active_ms(s), s));
@@ -335,6 +337,10 @@ fn consider<'a>(
 ) {
     let tier = top.worst().map(|w| (w.open, w.local.cmp(&local).then(rank.cmp(&w.rank))));
     if let Some((_, Ordering::Greater)) = tier {
+        return;
+    }
+    // Beyond Desktop: sessions hidden on this machine are never offered.
+    if host.is_session_hidden(&s.id) {
         return;
     }
     let (open, updated) = match cache {

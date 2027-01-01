@@ -139,6 +139,8 @@ pub trait MentionsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
     fn project_label(&self, session: &SessionInfo) -> String { opencode_kit::path::basename(&session.directory).to_owned() }
     /// Whether `id` is currently open in a session tab.
     fn is_session_tab_open(&self, _id: &str) -> bool { false }
+    /// Whether session `id` is hidden on this machine, which keeps it out of `@`.
+    fn is_session_hidden(&self, _id: &str) -> bool { false }
     /// Cache-invalidation stamp for loaded sessions, projects, and tabs.
     fn sessions_stamp(&self) -> SessionsStamp { SessionsStamp::default() }
     /// Monotonic version stamp `(side_strip_stamp, attach_queue_ver, composer_ver)` guarding

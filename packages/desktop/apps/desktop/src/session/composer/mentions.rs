@@ -467,10 +467,17 @@ impl MentionsHost for App {
         self.tabs.iter().any(|t| !t.is_draft() && t.id == id && crate::servers::runtime::same_peer_key(&t.server, active))
     }
 
+    fn is_session_hidden(&self, id: &str) -> bool {
+        let server = crate::servers::runtime::active(self).clone();
+        opencode_feature_switcher::SwitcherHost::is_session_hidden(self, &server, id)
+    }
+
     fn sessions_stamp(&self) -> SessionsStamp {
         let (sid, sver) = crate::session_cost::sessions_structural_version(self);
+        // Hiding or unhiding a session changes what `@` offers, so it refreshes the cached list.
+        let hides = crate::session_menu::preferences::current_generation().rotate_left(32);
         SessionsStamp {
-            sessions: (sid, sver.wrapping_add(rune::Tracked::version(&self.recent_page))),
+            sessions: (sid, sver.wrapping_add(rune::Tracked::version(&self.recent_page)).wrapping_add(hides)),
             projects: (rune::Tracked::id(&self.projects), rune::Tracked::version(&self.projects)),
             tabs_version: rune::Tracked::version(&self.tabs),
             tabs_len: self.tabs.len(),
